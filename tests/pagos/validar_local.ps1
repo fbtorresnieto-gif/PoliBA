@@ -1,4 +1,4 @@
-param([switch]$SoloVisibilidadPrivada,[switch]$SoloProfesorAlumnos)
+param([switch]$SoloVisibilidadPrivada,[switch]$SoloProfesorAlumnos,[switch]$SoloReinscripciones)
 $ErrorActionPreference='Stop'
 $repo=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $temporal='multipro_test_pagos_'+(Get-Date -Format 'yyyyMMddHHmmss')
@@ -48,6 +48,7 @@ try{
     Archivo 'database/migrations/rollback/20261108_012_fecha_lista_espera.rollback.sql'
     Archivo 'database/migrations/20261108_012_fecha_lista_espera.sql'
     Archivo 'database/migrations/20261109_013_tipo_visibilidad_entidades.sql'
+    Archivo 'database/migrations/20261125_014_reinscripcion_anual.sql'
     Archivo 'database/deployment/20261027_postflight_production.sql'
     $baseProtegida=$false
     try { Archivo 'database/migrations/rollback/20261026_001_reservas_pagos_base.rollback.sql' } catch { $baseProtegida=$true }
@@ -78,6 +79,11 @@ try{
     $env:PGUSER=$env:MULTIPRO_TEST_USER;$env:PGPASSWORD=$env:MULTIPRO_TEST_PASSWORD;$env:PGSSLMODE='disable'
     $env:MULTIPRO_GEOREF_TARGET='rehearsal';$env:MULTIPRO_EXPECTED_DATABASE=$temporal
     $env:MULTIPRO_GEOREF_CONFIRM='IMPORTAR_CATALOGO_GEOREF_MULTIPRO'
+    if($SoloReinscripciones){
+        & php -c $env:MULTIPRO_TEST_PHP_INI (Join-Path $repo 'tests/reinscripciones/servicio.php')
+        if($LASTEXITCODE -ne 0){throw 'Fallo prueba focalizada de reinscripcion anual'}
+        'PRUEBA_FOCALIZADA_REINSCRIPCION_OK';return
+    }
     if(-not $SoloProfesorAlumnos){
         & php -c $env:MULTIPRO_TEST_PHP_INI (Join-Path $repo 'tests/visibilidad_entidades/http_panel_privado.php')
         if($LASTEXITCODE -ne 0){throw 'Fallo prueba HTTP focalizada del panel privado'}
@@ -94,6 +100,8 @@ try{
     if($LASTEXITCODE -ne 0){throw 'Fallo pruebas PHP; staging no modificado'}
     & php -c $env:MULTIPRO_TEST_PHP_INI (Join-Path $repo 'tests/correo/notificaciones.php')
     if($LASTEXITCODE -ne 0){throw 'Fallo pruebas de notificaciones; staging no modificado'}
+    & php -c $env:MULTIPRO_TEST_PHP_INI (Join-Path $repo 'tests/reinscripciones/servicio.php')
+    if($LASTEXITCODE -ne 0){throw 'Fallo pruebas de reinscripcion anual; staging no modificado'}
     & php -c $env:MULTIPRO_TEST_PHP_INI (Join-Path $repo 'tests/cascada/validar.php')
     if($LASTEXITCODE -ne 0){throw 'Fallo pruebas de cascada y ubicación; staging no modificado'}
     $asistenciaProtegida=$false

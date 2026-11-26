@@ -63,6 +63,14 @@ Para validar únicamente el reporte de alumnos por módulo del Profesor:
 
 Comprueba el botón en las tarjetas, datos de alumnos mayores y menores, datos del responsable y denegación a profesores ajenos y usuarios anónimos. Utiliza y elimina una base PostgreSQL temporal.
 
+Para validar únicamente la campaña de reinscripción configurable:
+
+```powershell
+& .\tests\pagos\validar_local.ps1 -SoloReinscripciones
+```
+
+Comprueba Administrador público/privado, adulto, menor, autorización, ventana de veinte días, vencimiento, inscripción nueva y liberación de cupo sobre una base PostgreSQL temporal.
+
 ### Codificación PHP
 
 ```powershell

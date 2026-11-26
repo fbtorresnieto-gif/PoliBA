@@ -3,6 +3,7 @@ require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/pagos/ServicioReservas.php';
 require_once __DIR__ . '/includes/pagos/ConfiguracionEspacio.php';
+require_once __DIR__ . '/includes/ServicioReinscripciones.php';
 
 // Validar que esté logueado
 redirect_if_not_logged_in();
@@ -11,6 +12,56 @@ $user = get_logged_user();
 $error_msg = '';
 $success_msg = '';
 $_SESSION['csrf_reservas'] ??= bin2hex(random_bytes(32));
+$_SESSION['csrf_reinscripcion'] ??= bin2hex(random_bytes(32));
+$servicioReinscripciones = new ServicioReinscripciones($pdo);
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['configurar_reinscripcion', 'confirmar_reinscripcion', 'baja_modulo'], true)) {
+    try {
+        $token = $_POST['csrf_reinscripcion'] ?? '';
+        if (!is_string($token) || !hash_equals($_SESSION['csrf_reinscripcion'], $token)) {
+            throw new RuntimeException('Recargá el perfil antes de continuar.');
+        }
+        if ($_POST['action'] === 'configurar_reinscripcion') {
+            if (!has_role('Administrador') || ($user['fk_entidad_tipo'] ?? '') !== 'publica') {
+                throw new RuntimeException('La configuración está disponible únicamente para administradores públicos.');
+            }
+            $fecha = is_string($_POST['reinscripcion_inicio'] ?? null) ? $_POST['reinscripcion_inicio'] : '';
+            $servicioReinscripciones->configurarFecha((int) $user['fk_entidad'], (int) $user['id'], $fecha);
+            $success_msg = 'La campaña de reinscripción fue configurada. Los alumnos tendrán 20 días para responder.';
+        } else {
+            if (!has_role('Alumno')) throw new RuntimeException('La operación está disponible únicamente para alumnos.');
+            $inscripcionId = filter_var($_POST['inscripcion_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if (!$inscripcionId) throw new RuntimeException('Seleccioná una inscripción válida.');
+        }
+
+        if ($_POST['action'] === 'confirmar_reinscripcion') {
+            if (!$servicioReinscripciones->confirmar((int) $inscripcionId, (int) $user['id'])) {
+                throw new RuntimeException('La inscripción no está pendiente o no pertenece a tu grupo familiar.');
+            }
+            $success_msg = 'Reinscripción confirmada. La vacante del módulo se mantiene.';
+        } else {
+            if ($_POST['action'] === 'configurar_reinscripcion') {
+                // La configuración ya fue procesada arriba.
+            } elseif (!$servicioReinscripciones->darBaja((int) $inscripcionId, (int) $user['id'])) {
+                throw new RuntimeException('La inscripción no está activa o no pertenece a tu grupo familiar.');
+            } else {
+                $success_msg = 'La baja del módulo fue registrada y la vacante quedó liberada.';
+            }
+        }
+    } catch (RuntimeException $e) {
+        $error_msg = $e->getMessage();
+    } catch (PDOException $e) {
+        $error_msg = 'No se pudo actualizar la inscripción.';
+    }
+}
+
+$configuracionReinscripcion = null;
+if (has_role('Administrador') && ($user['fk_entidad_tipo'] ?? '') === 'publica') {
+    $stmt = $pdo->prepare('SELECT reinscripcion_inicio FROM entidades WHERE id=? AND tipo_entidad=\'publica\'');
+    $stmt->execute([(int) $user['fk_entidad']]);
+    $configuracionReinscripcion = $stmt->fetchColumn();
+    if ($configuracionReinscripcion === false) $configuracionReinscripcion = null;
+}
 
 // 1. Procesar Cambios de Perfil (Modificar Perfil)
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['action'] == 'modificar_perfil') {
@@ -180,6 +231,9 @@ if (has_role('Alumno') && !empty($menores)) {
     try {
         $stmt = $pdo->prepare("
             SELECT i.id as inscripcion_id, i.fk_menor, i.lista_espera, i.estado as inscripcion_estado,
+                   i.fecha AS fecha_inscripcion, i.reinscripcion_confirmada_para, i.reinscripcion_confirmada_en,
+                   multipro_modulo_disponible(c.id) AS modulo_disponible,
+                   e.reinscripcion_inicio,
                    c.nombre as modulo_nombre, c.horario_inicio, c.horario_cierre,
                    d.nombre as actividad_nombre, e.nombre as entidad_nombre
             FROM inscripcion i
@@ -204,6 +258,9 @@ if (has_role('Alumno')) {
         // Modulos propias
         $stmt = $pdo->prepare("
             SELECT i.id as inscripcion_id, i.lista_espera, i.estado as inscripcion_estado,
+                   i.fecha AS fecha_inscripcion, i.reinscripcion_confirmada_para, i.reinscripcion_confirmada_en,
+                   multipro_modulo_disponible(c.id) AS modulo_disponible,
+                   e.reinscripcion_inicio,
                    c.nombre as modulo_nombre, c.horario_inicio, c.horario_cierre,
                    d.nombre as actividad_nombre, e.nombre as entidad_nombre
             FROM inscripcion i
@@ -358,6 +415,33 @@ require_once __DIR__ . '/includes/header.php';
         </div>
     <?php endif; ?>
 
+    <?php if (has_role('Administrador') && ($user['fk_entidad_tipo'] ?? '') === 'publica'):
+        $ventanaAdmin = $servicioReinscripciones->ventana(is_string($configuracionReinscripcion) ? $configuracionReinscripcion : null); ?>
+        <div class="my-5">
+            <div class="poliba-card border-top border-5 border-info">
+                <div class="poliba-card-body p-4">
+                    <h3 class="fw-bold text-dark mb-2">Campaña de Reinscripción</h3>
+                    <p class="text-muted">Definí la fecha desde la cual los alumnos tendrán 20 días para confirmar su continuidad.</p>
+                    <?php if ($ventanaAdmin['configurada']): ?>
+                        <div class="alert alert-info">Campaña actual: del <strong><?= $ventanaAdmin['inicio']->format('d/m/Y'); ?></strong> al <strong><?= $ventanaAdmin['fin']->modify('-1 day')->format('d/m/Y'); ?></strong>.</div>
+                    <?php endif; ?>
+                    <form method="POST" class="row g-3 align-items-end">
+                        <input type="hidden" name="action" value="configurar_reinscripcion">
+                        <input type="hidden" name="csrf_reinscripcion" value="<?= htmlspecialchars($_SESSION['csrf_reinscripcion']); ?>">
+                        <div class="col-md-6">
+                            <label for="reinscripcion-inicio" class="form-label fw-bold">Fecha de inicio</label>
+                            <input id="reinscripcion-inicio" type="date" name="reinscripcion_inicio" class="form-control" min="<?= (new DateTimeImmutable('today', new DateTimeZone('America/Argentina/Buenos_Aires')))->format('Y-m-d'); ?>" value="<?= htmlspecialchars((string) $configuracionReinscripcion); ?>" required <?= ($ventanaAdmin['configurada'] && $ventanaAdmin['abierta']) ? 'disabled' : ''; ?>>
+                        </div>
+                        <div class="col-md-6">
+                            <button class="poliba-btn" <?= ($ventanaAdmin['configurada'] && $ventanaAdmin['abierta']) ? 'disabled' : ''; ?>>Guardar fecha</button>
+                        </div>
+                    </form>
+                    <?php if ($ventanaAdmin['configurada'] && $ventanaAdmin['abierta']): ?><small class="text-muted d-block mt-3">La campaña ya comenzó y su fecha quedó bloqueada.</small><?php endif; ?>
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
+
     <!-- Sección 3: Mis Módulos (Alumnos/Profesores, Basada en Prototipo Mi Perfil.png) -->
     <div class="my-5" id="mis-modulos">
         <h3 class="fw-bold mb-4 text-center text-dark">
@@ -386,7 +470,27 @@ require_once __DIR__ . '/includes/header.php';
                                     <h5 class="fw-bold text-dark mb-1"><?= htmlspecialchars($modulo['modulo_nombre']); ?></h5>
                                     <div class="text-muted small mb-2"><i class="bi bi-trophy"></i> <?= htmlspecialchars($modulo['actividad_nombre']); ?></div>
                                     <div class="text-muted small mb-3"><i class="bi bi-building"></i> Entidad: <?= htmlspecialchars($modulo['entidad_nombre']); ?></div>
-                                    
+                                    <?php if ($modulo['inscripcion_estado'] === 'activo' && !$modulo['lista_espera']):
+                                        $ventanaModulo = $servicioReinscripciones->ventana($modulo['reinscripcion_inicio']);
+                                        $pendiente = $ventanaModulo['configurada']
+                                            && substr((string) $modulo['fecha_inscripcion'], 0, 10) < $modulo['reinscripcion_inicio']
+                                            && $modulo['reinscripcion_confirmada_para'] !== $modulo['reinscripcion_inicio']; ?>
+                                        <div class="d-flex flex-wrap gap-2 mt-3">
+                                            <form method="POST">
+                                                <input type="hidden" name="action" value="confirmar_reinscripcion">
+                                                <input type="hidden" name="csrf_reinscripcion" value="<?= htmlspecialchars($_SESSION['csrf_reinscripcion']); ?>">
+                                                <input type="hidden" name="inscripcion_id" value="<?= (int) $modulo['inscripcion_id']; ?>">
+                                                <button class="btn btn-sm btn-success rounded-pill" <?= (!$ventanaModulo['abierta'] || !$pendiente || !$modulo['modulo_disponible']) ? 'disabled' : ''; ?>>Confirmar Reinscripción</button>
+                                            </form>
+                                            <form method="POST" onsubmit="return confirm('¿Confirmás la baja inmediata de este módulo? La vacante quedará disponible.');">
+                                                <input type="hidden" name="action" value="baja_modulo">
+                                                <input type="hidden" name="csrf_reinscripcion" value="<?= htmlspecialchars($_SESSION['csrf_reinscripcion']); ?>">
+                                                <input type="hidden" name="inscripcion_id" value="<?= (int) $modulo['inscripcion_id']; ?>">
+                                                <button class="btn btn-sm btn-outline-danger rounded-pill">Baja Módulo</button>
+                                            </form>
+                                        </div>
+                                        <?php if (!$ventanaModulo['configurada']): ?><small class="text-muted d-block mt-2">La entidad todavía no configuró la próxima campaña.</small><?php elseif (!$ventanaModulo['abierta'] && !$ventanaModulo['vencida']): ?><small class="text-muted d-block mt-2">La confirmación se habilita el <?= $ventanaModulo['inicio']->format('d/m/Y'); ?>.</small><?php elseif (!$pendiente): ?><small class="text-success d-block mt-2">No requiere confirmación pendiente.</small><?php endif; ?>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         </div>
@@ -447,6 +551,27 @@ require_once __DIR__ . '/includes/header.php';
                                 <div class="text-muted small mb-2"><i class="bi bi-trophy"></i> <?= htmlspecialchars($m['actividad_nombre']); ?></div>
                                 <div class="text-dark small mb-1"><i class="bi bi-clock me-2"></i><?= date('H:i', strtotime($m['horario_inicio'])); ?> - <?= date('H:i', strtotime($m['horario_cierre'])); ?></div>
                                 <div class="text-muted small"><i class="bi bi-building"></i> Entidad: <?= htmlspecialchars($m['entidad_nombre']); ?></div>
+                                <?php if ($m['inscripcion_estado'] === 'activo' && !$m['lista_espera']):
+                                    $ventanaMenor = $servicioReinscripciones->ventana($m['reinscripcion_inicio']);
+                                    $pendienteMenor = $ventanaMenor['configurada']
+                                        && substr((string) $m['fecha_inscripcion'], 0, 10) < $m['reinscripcion_inicio']
+                                        && $m['reinscripcion_confirmada_para'] !== $m['reinscripcion_inicio']; ?>
+                                    <div class="d-flex flex-wrap gap-2 mt-3">
+                                        <form method="POST">
+                                            <input type="hidden" name="action" value="confirmar_reinscripcion">
+                                            <input type="hidden" name="csrf_reinscripcion" value="<?= htmlspecialchars($_SESSION['csrf_reinscripcion']); ?>">
+                                            <input type="hidden" name="inscripcion_id" value="<?= (int) $m['inscripcion_id']; ?>">
+                                            <button class="btn btn-sm btn-success rounded-pill" <?= (!$ventanaMenor['abierta'] || !$pendienteMenor || !$m['modulo_disponible']) ? 'disabled' : ''; ?>>Confirmar Reinscripción</button>
+                                        </form>
+                                        <form method="POST" onsubmit="return confirm('¿Confirmás la baja inmediata de este módulo? La vacante quedará disponible.');">
+                                            <input type="hidden" name="action" value="baja_modulo">
+                                            <input type="hidden" name="csrf_reinscripcion" value="<?= htmlspecialchars($_SESSION['csrf_reinscripcion']); ?>">
+                                            <input type="hidden" name="inscripcion_id" value="<?= (int) $m['inscripcion_id']; ?>">
+                                            <button class="btn btn-sm btn-outline-danger rounded-pill">Baja Módulo</button>
+                                        </form>
+                                    </div>
+                                    <?php if (!$ventanaMenor['configurada']): ?><small class="text-muted d-block mt-2">La entidad todavía no configuró la próxima campaña.</small><?php elseif (!$ventanaMenor['abierta'] && !$ventanaMenor['vencida']): ?><small class="text-muted d-block mt-2">La confirmación se habilita el <?= $ventanaMenor['inicio']->format('d/m/Y'); ?>.</small><?php elseif (!$pendienteMenor): ?><small class="text-success d-block mt-2">No requiere confirmación pendiente.</small><?php endif; ?>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>

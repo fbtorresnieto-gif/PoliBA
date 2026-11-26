@@ -4,6 +4,9 @@ if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 require_once dirname(__DIR__).'/includes/db.php';
 require_once dirname(__DIR__).'/includes/NotificacionesEmail.php';
 require_once dirname(__DIR__).'/includes/RecuperacionContrasena.php';
+require_once dirname(__DIR__).'/includes/ServicioReinscripciones.php';
+
+$bajasReinscripcion=(new ServicioReinscripciones($pdo))->darBajaVencidas();
 
 $sql="SELECT r.id,r.fk_usuario,r.fecha_de_asistencia,to_char(r.horario,'HH24:MI') hora,
     ((r.fecha_de_asistencia+r.horario) AT TIME ZONE 'America/Argentina/Buenos_Aires')-INTERVAL '24 hours' programada,
@@ -20,4 +23,4 @@ $baseUrl=recuperacionBaseUrl();
 if(email_habilitado() && $baseUrl!==null){
     (new RecuperacionContrasena($pdo,'send_email'))->despacharSolicitudes($baseUrl,100);
 }
-echo "MULTIPRO_NOTIFICACIONES_OK\n";
+echo "MULTIPRO_NOTIFICACIONES_OK bajas_reinscripcion=".$bajasReinscripcion."\n";

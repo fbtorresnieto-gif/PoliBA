@@ -28,7 +28,8 @@ CREATE TABLE entidades (
     fk_dia_cierre INT REFERENCES dias(id),
     tipo_entidad VARCHAR(7) NOT NULL DEFAULT 'publica'
         CHECK (tipo_entidad IN ('publica', 'privada')),
-    estado BOOLEAN DEFAULT TRUE
+    estado BOOLEAN DEFAULT TRUE,
+    reinscripcion_inicio DATE
 );
 
 -- 4. Tabla de Usuarios (Gestores, Administradores, Profesores, Alumnos)
@@ -147,6 +148,8 @@ CREATE TABLE inscripcion (
     lista_espera BOOLEAN DEFAULT FALSE, -- TRUE si no alcanzó cupo
     fecha_le TIMESTAMP, -- Fecha del último ingreso a lista de espera
     estado VARCHAR(20) DEFAULT 'activo', -- 'activo', 'cancelado' (por el alumno)
+    reinscripcion_confirmada_para DATE,
+    reinscripcion_confirmada_en TIMESTAMPTZ,
     CONSTRAINT chk_inscrito CHECK (
         (fk_usuario IS NOT NULL AND fk_menor IS NULL) OR 
         (fk_usuario IS NULL AND fk_menor IS NOT NULL)
@@ -177,6 +180,14 @@ EXECUTE FUNCTION multipro_registrar_fecha_lista_espera();
 CREATE INDEX idx_inscripcion_lista_espera_orden
     ON inscripcion (fk_modulo, fecha_le, id)
     WHERE lista_espera IS TRUE AND estado = 'activo';
+
+CREATE INDEX idx_inscripcion_reinscripcion_pendiente
+    ON inscripcion (fk_modulo, reinscripcion_confirmada_para, id)
+    WHERE estado='activo' AND lista_espera=FALSE;
+
+CREATE INDEX idx_entidades_reinscripcion_inicio
+    ON entidades (reinscripcion_inicio, id)
+    WHERE tipo_entidad='publica' AND estado=TRUE AND reinscripcion_inicio IS NOT NULL;
 
 -- 14. Tabla de Asistencias (Toma de asistencia por modulo)
 CREATE TABLE asistencia (
