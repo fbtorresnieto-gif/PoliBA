@@ -3,6 +3,7 @@ $base_path = '../';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/UbicacionEntidades.php';
+require_once __DIR__ . '/../includes/Texto.php';
 
 // Validar que sea Gestor
 redirect_if_not_logged_in(['Gestor']);
@@ -42,9 +43,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
         // Conservar el error de ubicación sin escribir cambios parciales.
     } elseif (empty($nombre) || empty($direccion) || empty($horario_apertura) || empty($horario_cierre)) {
         $error_msg = 'Por favor, completa los campos obligatorios (*).';
-    } elseif (mb_strlen($nombre) < 3) {
+    } elseif (Texto::longitud($nombre) < 3) {
         $error_msg = 'El nombre de la entidad debe tener al menos 3 caracteres.';
-    } elseif (mb_strlen($direccion) < 5) {
+    } elseif (Texto::longitud($direccion) < 5) {
         $error_msg = 'La dirección debe tener al menos 5 caracteres.';
     } elseif (!preg_match('/^\d{11}$/', $cuit)) {
         $error_msg = 'El CUIT debe contener exactamente 11 números (sin guiones ni espacios).';

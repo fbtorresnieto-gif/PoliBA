@@ -2,6 +2,7 @@
 $base_path = '../';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/Texto.php';
 
 // Validar que sea Administrador
 redirect_if_not_logged_in(['Administrador']);
@@ -40,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
     
     if (empty($nombre)) {
         $error_msg = 'El nombre de la actividad es obligatorio.';
-    } elseif (mb_strlen($nombre) < 2) {
+    } elseif (Texto::longitud($nombre) < 2) {
         $error_msg = 'El nombre de la actividad debe tener al menos 2 caracteres.';
     } elseif (!empty($imagenURL) && (!filter_var($imagenURL, FILTER_VALIDATE_URL) && !preg_match('/^https?:\/\//i', $imagenURL))) {
         $error_msg = 'La URL de la imagen debe ser un enlace válido (ejemplo: https://ejemplo.com/imagen.jpg).';

@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace MultiPro\Pagos;
 
 require_once dirname(__DIR__).'/NotificacionesEmail.php';
+require_once dirname(__DIR__).'/Texto.php';
 require_once __DIR__.'/ConfiguracionEspacio.php';
 
 use PDO;
@@ -130,7 +131,7 @@ final class ServicioReservas
     }
     public function cancelarTitular(int $reserva,int $actor): void {$this->cancelar($reserva,$actor,false,'Cancelación solicitada por titular');}
     public function cancelarAdministrador(int $reserva,int $actor,string $motivo): void {
-        $motivo=trim($motivo);if($motivo===''||mb_strlen($motivo)>500)throw new RuntimeException('Indicá un motivo de cancelación de hasta 500 caracteres.');
+        $motivo=trim($motivo);if($motivo===''||\Texto::longitud($motivo)>500)throw new RuntimeException('Indicá un motivo de cancelación de hasta 500 caracteres.');
         $this->cancelar($reserva,$actor,true,$motivo);
     }
     public function cancelarPorBaja(int $reserva,int $actor,string $motivo): void {

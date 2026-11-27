@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/Texto.php';
 
 /** Importación explícita, sin red ni borrados. La aplicación pública utiliza solo la copia local. */
 final class CatalogoGeoref
@@ -17,11 +18,11 @@ final class CatalogoGeoref
         if(count($datos['provincias'])!==24 || !$datos['localidades'])throw new RuntimeException('Cantidad de jurisdicciones no esperada.');
         $provincias=[];$localidades=[];
         foreach($datos['provincias'] as $p) {
-            if(!is_string($p['id']) || !preg_match('/^[0-9]{2}$/D',$p['id']) || isset($provincias[$p['id']]) || !is_string($p['nombre']) || mb_strlen($p['nombre'])>100)throw new RuntimeException('Provincia inválida o duplicada.');
+            if(!is_string($p['id']) || !preg_match('/^[0-9]{2}$/D',$p['id']) || isset($provincias[$p['id']]) || !is_string($p['nombre']) || Texto::longitud($p['nombre'])>100)throw new RuntimeException('Provincia inválida o duplicada.');
             $provincias[$p['id']]=true;
         }
         foreach($datos['localidades'] as $l) {
-            if(!is_string($l['id']) || !preg_match('/^[0-9]{8,20}$/D',$l['id']) || isset($localidades[$l['id']]) || !isset($provincias[$l['provincia_id']]) || !is_string($l['nombre']) || mb_strlen($l['nombre'])>100 || mb_strlen($l['departamento'])>100 || mb_strlen($l['categoria'])>100)throw new RuntimeException('Localidad inválida, duplicada o sin provincia.');
+            if(!is_string($l['id']) || !preg_match('/^[0-9]{8,20}$/D',$l['id']) || isset($localidades[$l['id']]) || !isset($provincias[$l['provincia_id']]) || !is_string($l['nombre']) || Texto::longitud($l['nombre'])>100 || Texto::longitud($l['departamento'])>100 || Texto::longitud($l['categoria'])>100)throw new RuntimeException('Localidad inválida, duplicada o sin provincia.');
             $localidades[$l['id']]=true;
         }
         return $datos;

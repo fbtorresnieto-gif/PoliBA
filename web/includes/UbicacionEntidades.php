@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/Texto.php';
 final class UbicacionEntidades
 {
     public static function seleccionar(PDO $db,mixed $provincia,mixed $localidad): ?int
@@ -21,7 +22,7 @@ final class UbicacionEntidades
     {
         if (!is_string($valor)) throw new InvalidArgumentException('La ubicación debe ser texto.');
         $valor = preg_replace('/\s+/u', ' ', trim($valor));
-        if ($valor === null || mb_strlen($valor)>100) throw new InvalidArgumentException('La ubicación admite hasta 100 caracteres.');
+        if ($valor === null || Texto::longitud($valor)>100) throw new InvalidArgumentException('La ubicación admite hasta 100 caracteres.');
         return $valor;
     }
     public static function guardar(PDO $db,string $provincia,string $localidad): ?int

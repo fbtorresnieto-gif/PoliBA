@@ -30,5 +30,6 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['estado_accion'])) {
         }
     } catch(PDOException $e) {error_log('Estado MultiPro: '.$e->getMessage());$error_msg='No se pudo completar la operación. Revisá los pendientes, cupos y dependencias; no se guardaron cambios parciales.';}
       catch(RuntimeException $e) {$error_msg=htmlspecialchars($e->getMessage(),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
+      catch(Throwable $e) {error_log('Estado MultiPro inesperado: '.$e->getMessage());$error_msg='No se pudo completar la operación. No se guardaron cambios parciales.';}
 }
 if(isset($_SESSION['estado_resultado'])) {$success_msg=$_SESSION['estado_resultado'];unset($_SESSION['estado_resultado']);}

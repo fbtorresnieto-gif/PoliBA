@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/pagos/ServicioReservas.php';
+require_once __DIR__.'/Texto.php';
 
 /** Baja pública y cierre administrativo. Nunca entrega dinero ni restaura reservas canceladas. */
 final class ServicioEstados
@@ -26,7 +27,7 @@ final class ServicioEstados
     }
     private function motivo(string $motivo): string {
         $motivo=trim($motivo);
-        if($motivo==='' || mb_strlen($motivo)>500)throw new RuntimeException('Indicá un motivo de hasta 500 caracteres.');
+        if($motivo==='' || Texto::longitud($motivo)>500)throw new RuntimeException('Indicá un motivo de hasta 500 caracteres.');
         return $motivo;
     }
     private function auditar(string $tipo,int $id,int $entidad,int $actor,string $accion,string $motivo): int {
