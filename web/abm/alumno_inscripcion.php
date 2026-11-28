@@ -86,7 +86,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['a
             }
         }
         
-        if (empty($persona_nacimiento)) {
+        $conformidad_menor = ($_POST['conformidad_menor'] ?? '') === '1';
+        if ($fk_menor !== null && !$conformidad_menor) {
+            $error_msg = 'Para inscribir a un menor debés aceptar la conformidad de protección de datos personales.';
+        } elseif (empty($persona_nacimiento)) {
             $error_msg = 'La persona seleccionada no tiene cargada su fecha de nacimiento.';
         } else {
             // Calcular edad
@@ -231,6 +234,19 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php endforeach; ?>
                         </select>
                     </div>
+
+                    <?php if (!empty($menores)): ?>
+                        <div class="alert alert-info small" role="note">
+                            <strong>Conformidad para inscripción de menores — Ley 25.326.</strong>
+                            Si seleccionás un menor, sus datos serán tratados exclusivamente para gestionar la inscripción, la actividad, su seguridad y las comunicaciones relacionadas. Podés solicitar acceso, rectificación, actualización, supresión o confidencialidad ante la entidad responsable.
+                        </div>
+                        <div class="form-check mb-4">
+                            <input class="form-check-input" type="checkbox" name="conformidad_menor" value="1" id="conformidad-menor-inscripcion">
+                            <label class="form-check-label small" for="conformidad-menor-inscripcion">
+                                Declaro ejercer la responsabilidad parental o tutela, o contar con autorización válida del representante legal, y presto conformidad para inscribir al menor seleccionado.
+                            </label>
+                        </div>
+                    <?php endif; ?>
 
                     <div class="text-center mt-5 pt-3 border-top">
                         <button type="submit" class="poliba-btn px-5 py-2 fw-bold text-uppercase fs-5">Inscribirse</button>

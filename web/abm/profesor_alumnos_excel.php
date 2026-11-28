@@ -35,10 +35,11 @@ $salida = fopen('php://output', 'wb');
 fwrite($salida, "\xEF\xBB\xBF");
 escribirFilaCsv($salida, ['Módulo', 'Actividad', 'Entidad']);
 escribirFilaCsv($salida, [$reporte['modulo']['nombre'], $reporte['modulo']['actividad_nombre'], $reporte['modulo']['entidad_nombre']]);
+escribirFilaCsv($salida, ['Aviso legal', 'Datos personales protegidos por la Ley 25.326. Uso exclusivo para la gestión del módulo; no difundir y eliminar la copia cuando deje de ser necesaria.']);
 escribirFilaCsv($salida, []);
-$encabezados = ['Tipo', 'Apellido', 'Nombre', 'DNI', 'Fecha de nacimiento', 'Dirección', 'Correo', 'Teléfono', 'Fecha de inscripción'];
+$encabezados = ['Tipo', 'Apellido', 'Nombre', 'Edad', 'Teléfono de contacto', 'Fecha de inscripción'];
 if ($reporte['tiene_menores']) {
-    array_push($encabezados, 'Relación', 'Apellido del mayor', 'Nombre del mayor', 'DNI del mayor', 'Teléfono del mayor');
+    array_push($encabezados, 'Relación', 'Apellido del mayor', 'Nombre del mayor', 'Teléfono del mayor');
 }
 escribirFilaCsv($salida, $encabezados);
 
@@ -46,9 +47,8 @@ foreach ($reporte['alumnos'] as $alumno) {
     $esMenor = filter_var($alumno['es_menor'], FILTER_VALIDATE_BOOL);
     $fila = [
         $esMenor ? 'Menor' : 'Mayor',
-        $alumno['alumno_apellido'], $alumno['alumno_nombre'], $alumno['alumno_dni'],
-        $alumno['alumno_fecha_nacimiento'], $alumno['alumno_direccion'],
-        $alumno['alumno_email'], $alumno['alumno_telefono'], $alumno['fecha_inscripcion'],
+        $alumno['alumno_apellido'], $alumno['alumno_nombre'], $alumno['alumno_edad'],
+        $esMenor ? '-' : $alumno['alumno_telefono'], $alumno['fecha_inscripcion'],
     ];
     if ($reporte['tiene_menores']) {
         array_push(
@@ -56,7 +56,6 @@ foreach ($reporte['alumnos'] as $alumno) {
             $alumno['responsable_relacion'],
             $alumno['responsable_apellido'],
             $alumno['responsable_nombre'],
-            $alumno['responsable_dni'],
             $alumno['responsable_telefono']
         );
     }

@@ -97,8 +97,11 @@ try {
 
     [$codigo, $reporte] = $http('abm/profesor_alumnos.php?modulo_id='.$modulo, null, $cookie);
     verificaReporte($codigo === 200, 'reporte autorizado responde HTTP 200');
-    foreach (['Ana', 'Adulta', '99000103', 'alumna-adulta@example.invalid', '11110003', 'Milo', 'Menor', '99000105', 'Hijo/a', 'Rita', 'Responsable', '99000104', '11110004'] as $dato) {
+    foreach (['Ana', 'Adulta', '11110003', 'Milo', 'Menor', 'Hijo/a', 'Rita', 'Responsable', '11110004', 'Ley 25.326'] as $dato) {
         verificaReporte(str_contains($reporte, $dato), 'reporte contiene '.$dato);
+    }
+    foreach (['99000103', '99000104', '99000105', 'alumna-adulta@example.invalid', 'DNI del mayor', 'Dirección'] as $datoProtegido) {
+        verificaReporte(!str_contains($reporte, $datoProtegido), 'reporte no expone '.$datoProtegido);
     }
     verificaReporte(str_contains($reporte, 'Apellido del mayor'), 'reporte presenta las columnas del responsable');
     verificaReporte(str_contains($reporte, 'Exportar Excel') && str_contains($reporte, 'Exportar PDF'), 'reporte ofrece ambas exportaciones');
@@ -107,14 +110,19 @@ try {
     verificaReporte(strpos($reporte, 'Acciones') < strpos($reporte, 'Tipo'), 'acciones aparecen al inicio de cada fila');
     verificaReporte(str_contains($reporte, 'reporte-alumnos-scroll'), 'reporte ofrece desplazamiento horizontal');
     verificaReporte(!str_contains($reporte, $hash), 'reporte no expone la contraseña cifrada');
+    verificaReporte(str_contains($reporte, '@page { size: A4 landscape; margin: 6mm; }'), 'PDF define A4 apaisado y márgenes compactos');
+    verificaReporte(str_contains($reporte, 'table-layout: fixed'), 'PDF distribuye las columnas dentro del ancho disponible');
 
     [$codigo, $excel] = $http('abm/profesor_alumnos_excel.php?modulo_id='.$modulo, null, $cookie);
     verificaReporte($codigo === 200, 'exportación Excel autorizada responde HTTP 200');
     verificaReporte(str_starts_with($excel, "\xEF\xBB\xBFMódulo;Actividad;Entidad"), 'Excel comienza con BOM UTF-8 y encabezado CSV');
     verificaReporte(!str_contains($excel, 'Deprecated') && !str_contains($excel, '<br'), 'Excel no contiene advertencias ni HTML');
     verificaReporte(!str_contains($excel, 'Baja Alumno') && !str_contains($excel, 'Baja seleccionados') && !str_contains($excel, 'Acciones'), 'Excel no incluye acciones de baja');
-    foreach (['Apellido del mayor', 'Milo', 'Rita', '99000104', '11110004'] as $datoExcel) {
+    foreach (['Aviso legal', 'Ley 25.326', 'Apellido del mayor', 'Milo', 'Rita', '11110004'] as $datoExcel) {
         verificaReporte(str_contains($excel, $datoExcel), 'Excel contiene '.$datoExcel);
+    }
+    foreach (['99000103', '99000104', '99000105', 'alumna-adulta@example.invalid', 'DNI del mayor', 'Fecha de nacimiento', 'Dirección', 'Correo'] as $datoProtegido) {
+        verificaReporte(!str_contains($excel, $datoProtegido), 'Excel no exporta '.$datoProtegido);
     }
 
     [$codigo, $reporteSoloAdultos] = $http('abm/profesor_alumnos.php?modulo_id='.$moduloSoloAdultos, null, $cookie);
@@ -156,9 +164,12 @@ try {
     verificaReporte($codigo === 302 && $cookieAlumno !== '', 'autenticación del alumno dado de baja');
     [$codigo, $perfilAlumno] = $http('perfil.php', null, $cookieAlumno);
     verificaReporte($codigo === 200 && str_contains($perfilAlumno, 'Inactivo x Baja'), 'perfil del alumno informa Inactivo x Baja');
+    verificaReporte(str_contains($perfilAlumno, 'Protección de datos personales — Ley 25.326') && str_contains($perfilAlumno, 'name="conformidad_menor"'), 'perfil solicita conformidad al asociar un menor');
 
     [$codigo, $formularioInscripcion] = $http('abm/alumno_inscripcion.php?modulo_id='.$modulo, null, $cookieAlumno);
     verificaReporte($codigo === 200 && (bool) preg_match('/name="csrf_inscripcion" value="([^"]+)"/', $formularioInscripcion, $csrfInscripcion), 'formulario permite iniciar una nueva inscripción');
+    $fuenteInscripcion = (string) file_get_contents(__DIR__.'/../../web/abm/alumno_inscripcion.php');
+    verificaReporte(str_contains($fuenteInscripcion, 'Conformidad para inscripción de menores — Ley 25.326') && str_contains($fuenteInscripcion, 'name="conformidad_menor"') && str_contains($fuenteInscripcion, 'Para inscribir a un menor debés aceptar'), 'inscripción informa, solicita y valida conformidad para menores');
     [$codigo, $respuestaInscripcion] = $http('abm/alumno_inscripcion.php', [
         'action' => 'inscribirse', 'csrf_inscripcion' => $csrfInscripcion[1],
         'modulo_id' => $modulo, 'inscribir_a' => 'tutor',

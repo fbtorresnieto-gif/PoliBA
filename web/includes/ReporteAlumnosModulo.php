@@ -30,15 +30,14 @@ final class ReporteAlumnosModulo
                    (menor.id IS NOT NULL) AS es_menor,
                    COALESCE(menor.apellido, alumno.apellido) AS alumno_apellido,
                    COALESCE(menor.nombre, alumno.nombre) AS alumno_nombre,
-                   COALESCE(menor.dni, alumno.dni) AS alumno_dni,
-                   COALESCE(menor.fecha_nacimiento, alumno.fecha_nacimiento) AS alumno_fecha_nacimiento,
-                   COALESCE(menor.direccion, alumno.direccion) AS alumno_direccion,
-                   alumno.email AS alumno_email,
-                   alumno.telefono AS alumno_telefono,
+                   EXTRACT(YEAR FROM age(
+                       timezone('America/Argentina/Buenos_Aires', current_timestamp)::date,
+                       COALESCE(menor.fecha_nacimiento, alumno.fecha_nacimiento)
+                   ))::int AS alumno_edad,
+                   CASE WHEN menor.id IS NULL THEN alumno.telefono ELSE NULL END AS alumno_telefono,
                    menor.relacion AS responsable_relacion,
                    responsable.apellido AS responsable_apellido,
                    responsable.nombre AS responsable_nombre,
-                   responsable.dni AS responsable_dni,
                    responsable.telefono AS responsable_telefono
             FROM inscripcion i
             LEFT JOIN usuarios alumno ON alumno.id = i.fk_usuario

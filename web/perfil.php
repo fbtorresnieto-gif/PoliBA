@@ -120,9 +120,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['a
     $direccion = trim($_POST['direccion']);
     $fecha_nacimiento = $_POST['fecha_nacimiento'];
     $relacion = trim($_POST['relacion']);
+    $conformidad_menor = ($_POST['conformidad_menor'] ?? '') === '1';
     
     if (empty($nombre) || empty($apellido) || empty($dni) || empty($fecha_nacimiento) || empty($relacion)) {
         $error_msg = 'Completa todos los campos obligatorios del menor.';
+    } elseif (!$conformidad_menor) {
+        $error_msg = 'Para asociar al menor debés aceptar la conformidad de protección de datos personales.';
+    } elseif (strlen($dni) > 20) {
+        $error_msg = 'El DNI del menor no puede superar los 20 caracteres.';
     } elseif (!es_menor_de_edad($fecha_nacimiento)) {
         $error_msg = 'La persona debe ser menor de 18 años para estar asociada como menor.';
     } elseif (dni_en_uso($pdo, $dni)) {
@@ -156,6 +161,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action']) && $_POST['a
     
     if (empty($nombre) || empty($apellido) || empty($dni) || empty($fecha_nacimiento) || empty($relacion)) {
         $error_msg = 'Completa todos los campos obligatorios del menor (Nombre, Apellido, DNI, Fecha de Nacimiento y Relación).';
+    } elseif (strlen($dni) > 20) {
+        $error_msg = 'El DNI del menor no puede superar los 20 caracteres.';
     } elseif (!es_menor_de_edad($fecha_nacimiento)) {
         $error_msg = 'La persona debe ser menor de 18 años para estar asociada como menor.';
     } elseif (dni_en_uso($pdo, $dni, $menor_id)) {
@@ -642,7 +649,7 @@ require_once __DIR__ . '/includes/header.php';
                 <div class="row">
                     <div class="col-6 mb-3">
                         <label class="form-label fw-bold">DNI *</label>
-                        <input type="text" name="dni" class="form-control rounded-pill px-3" required>
+                        <input type="text" name="dni" class="form-control rounded-pill px-3" maxlength="20" required>
                     </div>
                     <div class="col-6 mb-3">
                         <label class="form-label fw-bold">Fecha de Nacimiento *</label>
@@ -663,6 +670,16 @@ require_once __DIR__ . '/includes/header.php';
                         <option value="Tutorado/a">Tutor Legal (Tutorado/a)</option>
                         <option value="Otro">Otro vínculo familiar</option>
                     </select>
+                </div>
+                <div class="alert alert-info small" role="note">
+                    <strong>Protección de datos personales — Ley 25.326.</strong>
+                    Los datos del menor se utilizarán exclusivamente para identificarlo, gestionar sus inscripciones, seguridad y comunicaciones vinculadas con las actividades de MultiPro. Podés solicitar acceso, rectificación, actualización, supresión o confidencialidad ante la entidad responsable.
+                </div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" name="conformidad_menor" value="1" id="conformidad-menor-asociar" required>
+                    <label class="form-check-label small" for="conformidad-menor-asociar">
+                        Declaro ejercer la responsabilidad parental o tutela, o contar con autorización válida del representante legal, y presto conformidad para el tratamiento indicado.
+                    </label>
                 </div>
             </div>
             <div class="modal-footer bg-light">
@@ -725,7 +742,7 @@ require_once __DIR__ . '/includes/header.php';
                                                 </div>
                                                 <div class="col-md-4 mb-2">
                                                     <label class="form-label small fw-bold text-dark mb-1">DNI *</label>
-                                                    <input type="text" name="dni" class="form-control form-control-sm rounded-pill px-3" placeholder="DNI" required value="<?= htmlspecialchars($menor['dni']); ?>">
+                                                    <input type="text" name="dni" class="form-control form-control-sm rounded-pill px-3" placeholder="DNI" maxlength="20" required value="<?= htmlspecialchars($menor['dni']); ?>">
                                                 </div>
                                                 <div class="col-md-4 mb-2">
                                                     <label class="form-label small fw-bold text-dark mb-1">Fecha de Nacimiento *</label>

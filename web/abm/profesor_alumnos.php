@@ -51,18 +51,27 @@ require_once __DIR__ . '/../includes/header.php';
         padding-bottom: .5rem;
         scrollbar-gutter: stable;
     }
-    .reporte-alumnos-table { min-width: <?= $tieneMenores ? '2200px' : '1450px'; ?>; }
+    .reporte-alumnos-table { min-width: <?= $tieneMenores ? '1450px' : '900px'; ?>; }
     .reporte-alumnos-table th,
     .reporte-alumnos-table td { white-space: nowrap; }
     .reporte-alumnos-table .acciones-col { position: sticky; left: 0; z-index: 2; }
     .reporte-alumnos-table thead .acciones-col { z-index: 3; }
     @media print {
-        header, footer, .poliba-sidebar, #sidebar-toggle, .reporte-acciones, .alert { display: none !important; }
-        .container { max-width: none !important; width: 100% !important; margin: 0 !important; }
+        header, footer, .poliba-sidebar, #sidebar-toggle, .reporte-acciones, .alert:not(.aviso-legal) { display: none !important; }
+        body { font-size: 8px !important; }
+        .container { max-width: none !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
+        h2 { font-size: 16px !important; margin-bottom: 2px !important; }
+        .aviso-legal { display: block !important; font-size: 7px !important; line-height: 1.2 !important; padding: 5px 7px !important; margin: 5px 0 !important; }
         .reporte-alumnos-scroll { overflow: visible !important; }
-        .reporte-alumnos-table { min-width: 0 !important; font-size: 8px; }
-        .reporte-alumnos-table th, .reporte-alumnos-table td { white-space: normal; padding: 4px !important; }
-        @page { size: landscape; margin: 8mm; }
+        .reporte-alumnos-table { min-width: 0 !important; width: 100% !important; table-layout: fixed !important; font-size: 6.5px !important; }
+        .reporte-alumnos-table th, .reporte-alumnos-table td {
+            white-space: normal !important;
+            overflow-wrap: anywhere !important;
+            line-height: 1.15 !important;
+            padding: 2px 3px !important;
+        }
+        .reporte-alumnos-table tr { break-inside: avoid; }
+        @page { size: A4 landscape; margin: 6mm; }
     }
 </style>
 
@@ -80,8 +89,10 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     </div>
 
-    <div class="alert alert-info">
-        Este listado contiene datos personales y debe utilizarse únicamente para la gestión del módulo.
+    <div class="alert alert-info aviso-legal">
+        <strong>Protección de datos personales — Ley 25.326.</strong>
+        Uso exclusivo para la gestión pedagógica y de seguridad del módulo. No difundas esta información, almacená las exportaciones de forma segura y eliminá las copias cuando dejen de ser necesarias.
+        El reporte limita los datos visibles y exportados a los necesarios para esta finalidad.
     </div>
     <?php if (($bajasRealizadas = filter_input(INPUT_GET, 'bajas', FILTER_VALIDATE_INT))): ?>
         <div class="alert alert-success"><?= $bajasRealizadas === 1 ? 'El alumno fue dado de baja del módulo.' : $bajasRealizadas.' alumnos fueron dados de baja del módulo.'; ?></div>
@@ -114,24 +125,20 @@ require_once __DIR__ . '/../includes/header.php';
                     <th>Tipo</th>
                     <th>Apellido</th>
                     <th>Nombre</th>
-                    <th>DNI</th>
-                    <th>Fecha de nacimiento</th>
-                    <th>Dirección</th>
-                    <th>Correo</th>
-                    <th>Teléfono</th>
+                    <th>Edad</th>
+                    <th>Teléfono de contacto</th>
                     <th>Fecha de inscripción</th>
                     <?php if ($tieneMenores): ?>
                         <th>Relación</th>
                         <th>Apellido del mayor</th>
                         <th>Nombre del mayor</th>
-                        <th>DNI del mayor</th>
                         <th>Teléfono del mayor</th>
                     <?php endif; ?>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($alumnos)): ?>
-                    <tr><td colspan="<?= $tieneMenores ? 15 : 10; ?>" class="text-center text-muted py-4">No hay alumnos activos inscriptos en este módulo.</td></tr>
+                    <tr><td colspan="<?= $tieneMenores ? 11 : 7; ?>" class="text-center text-muted py-4">No hay alumnos activos inscriptos en este módulo.</td></tr>
                 <?php else: ?>
                     <?php foreach ($alumnos as $alumno): ?>
                         <?php $esMenor = filter_var($alumno['es_menor'], FILTER_VALIDATE_BOOL); ?>
@@ -145,17 +152,13 @@ require_once __DIR__ . '/../includes/header.php';
                             <td><span class="badge <?= $esMenor ? 'bg-secondary' : 'bg-info text-dark'; ?> rounded-pill"><?= $esMenor ? 'Menor' : 'Mayor'; ?></span></td>
                             <td class="fw-bold"><?= htmlspecialchars($alumno['alumno_apellido']); ?></td>
                             <td class="fw-bold"><?= htmlspecialchars($alumno['alumno_nombre']); ?></td>
-                            <td><?= htmlspecialchars($alumno['alumno_dni']); ?></td>
-                            <td><?= !empty($alumno['alumno_fecha_nacimiento']) ? date('d/m/Y', strtotime($alumno['alumno_fecha_nacimiento'])) : '-'; ?></td>
-                            <td><?= htmlspecialchars($alumno['alumno_direccion'] ?: '-'); ?></td>
-                            <td><?= htmlspecialchars($alumno['alumno_email'] ?: '-'); ?></td>
-                            <td><?= htmlspecialchars($alumno['alumno_telefono'] ?: '-'); ?></td>
+                            <td><?= $alumno['alumno_edad'] !== null ? (int) $alumno['alumno_edad'].' años' : '-'; ?></td>
+                            <td><?= htmlspecialchars($esMenor ? '-' : ($alumno['alumno_telefono'] ?: '-')); ?></td>
                             <td><?= !empty($alumno['fecha_inscripcion']) ? date('d/m/Y H:i', strtotime($alumno['fecha_inscripcion'])) : '-'; ?></td>
                             <?php if ($tieneMenores): ?>
                                 <td><?= htmlspecialchars($alumno['responsable_relacion'] ?: '-'); ?></td>
                                 <td><?= htmlspecialchars($alumno['responsable_apellido'] ?: '-'); ?></td>
                                 <td><?= htmlspecialchars($alumno['responsable_nombre'] ?: '-'); ?></td>
-                                <td><?= htmlspecialchars($alumno['responsable_dni'] ?: '-'); ?></td>
                                 <td><?= htmlspecialchars($alumno['responsable_telefono'] ?: '-'); ?></td>
                             <?php endif; ?>
                         </tr>
